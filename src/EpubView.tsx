@@ -1,4 +1,4 @@
-import type {NavItem, Rendition} from "epubjs";
+import type {Contents, NavItem, Rendition} from "epubjs";
 import {FileView, type Menu, type TFile, type WorkspaceLeaf} from "obsidian";
 import {useState} from "react";
 import {createRoot, type Root} from "react-dom/client";
@@ -127,6 +127,7 @@ export class EpubView extends FileView {
 	#currentCfi: string | null = null;
 	#readerFile: TFile | null = null;
 	#loadId = 0;
+	#fontSize = 100;
 
 	constructor(leaf: WorkspaceLeaf, settings: AwesomeReaderPluginSettings, plugin: AwesomeReaderPlugin) {
 		super(leaf);
@@ -342,6 +343,16 @@ export class EpubView extends FileView {
 				rendition.themes.register("awesome-light", EPUB_LIGHT_THEME);
 				rendition.themes.register("awesome-dark", EPUB_DARK_THEME);
 				this.syncTheme();
+				rendition.hooks.content.register((contents: Contents) => {
+					contents.document.addEventListener("wheel", event => {
+						if (!event.ctrlKey) return;
+						event.preventDefault();
+						const size = Math.min(200, Math.max(75, this.#fontSize - event.deltaY * 0.2));
+						if (size === this.#fontSize) return;
+						this.#fontSize = size;
+						rendition.themes.fontSize(`${size}%`);
+					}, {passive: false});
+				});
 				this.#prepareRendition(rendition, file, loadId, initLocation);
 				this.onResize();
 			}}
