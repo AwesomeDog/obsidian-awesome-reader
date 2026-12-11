@@ -1,5 +1,5 @@
 import esbuild from "esbuild";
-import {rm} from "node:fs/promises";
+import {readFile, rm} from "node:fs/promises";
 import {builtinModules} from "node:module";
 import path from "node:path";
 
@@ -12,6 +12,23 @@ if you want to view the source, please visit the github repository of this plugi
 
 const prod = process.argv[2] === "production";
 
+// React 19 (preinit/preinitModule) and epub.js (addScript/injectScript) ship
+// createElement("script") paths that this plugin never calls. Disable them at
+// bundle time so the release cannot load external scripts at all.
+const noDynamicScripts = {
+	name: "no-dynamic-scripts",
+	setup(build) {
+		build.onLoad(
+			{filter: /(^|\/)(react-dom-client\.(production|development)|epubjs\/src\/contents|epubjs\/src\/rendition)\.js$/},
+			async ({path: file}) => ({
+				contents: (await readFile(file, "utf8")).replaceAll('createElement("script")', 'createElement("span")'),
+				loader: "js",
+				resolveDir: path.dirname(file),
+			}),
+		);
+	},
+};
+
 if (prod) {
 	await Promise.all(["main.js", "styles.css", "build"].map(path => rm(path, {force: true, recursive: true})));
 }
@@ -20,6 +37,7 @@ const context = await esbuild.context({
 	banner: {js: banner},
 	entryPoints: {main: "src/main.ts", styles: "src/styles.css"},
 	bundle: true,
+	plugins: [noDynamicScripts],
 	alias: {
 		"lie": path.resolve("src/native-promise.ts"),
 		"localforage": path.resolve("src/no-op-localforage.ts"),
@@ -43,6 +61,10 @@ const context = await esbuild.context({
 if (prod) {
 	await context.rebuild();
 	await context.dispose();
+	const bundle = await readFile("main.js", "utf8");
+	if (/createElement\(["']script["']\)/.test(bundle)) {
+		throw new Error("release bundle still creates dynamic <script> elements");
+	}
 } else {
 	await context.watch();
 }
