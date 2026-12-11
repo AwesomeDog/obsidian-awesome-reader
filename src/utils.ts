@@ -25,8 +25,14 @@ export async function openOrCreateNote(app: App, file: TFile, toc: string): Prom
 		notePath,
 		`---\nbookname: "${file.basename}.${file.extension}"\n---\n\n${toc}`,
 	);
-	const leaf = app.workspace.getMostRecentLeaf();
-	if (leaf) await app.workspace.createLeafBySplit(leaf).openFile(note, {active: true});
+	const existing = app.workspace.getLeavesOfType("markdown")
+		.find(leaf => leaf.getViewState().state?.file === note.path);
+	if (existing) {
+		await app.workspace.revealLeaf(existing);
+		app.workspace.setActiveLeaf(existing, {focus: true});
+		return;
+	}
+	await app.workspace.getLeaf("split").openFile(note, {active: true});
 }
 
 export async function getPdfTocMd(app: App, file: TFile): Promise<string> {
