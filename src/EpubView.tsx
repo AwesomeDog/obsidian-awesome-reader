@@ -71,6 +71,7 @@ export function EpubReader({
 			location={location}
 			locationChanged={locationChanged}
 			swipeable={false}
+			handleKeyPress={() => undefined}
 			url={contents}
 			tocChanged={tocMemo}
 			getRendition={onRendition}
